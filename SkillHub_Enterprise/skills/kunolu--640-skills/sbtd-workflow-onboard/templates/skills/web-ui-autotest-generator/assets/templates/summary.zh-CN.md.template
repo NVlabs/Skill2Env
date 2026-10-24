@@ -1,0 +1,50 @@
+# Web UI 覆盖率评估附录
+
+## 评估边界
+
+- 覆盖率评估结论：{{resultStatus}}
+- 测试执行状态：{{executionStatus}}（未执行时不得写通过；评分不代表运行结果）
+- 正式执行汇总：{{executionSummaryPath}}（已执行时指向按 project-validation 固定模板生成的同 stem 汇总）
+- 执行命令：`{{runCommand}}`
+- 执行时间：{{runTime}}
+- 基础地址：{{baseUrl}}
+
+## 生成产物
+
+- 测试用例目录：`tests/e2e/specs`
+- Page Object 目录：`tests/e2e/pages`
+- 选择器审计：`ui-selector-audit.json`
+- 覆盖率报告：`ui-test-coverage.json`
+- Playwright 报告：`tests/e2e/reports`
+
+## 覆盖率概览
+
+| 指标 | 结果 |
+| --- | --- |
+| 总体评分 | {{overallScore}} |
+| 页面覆盖率 | {{pageCoveragePercent}}% |
+| 功能覆盖率 | {{featureCoveragePercent}}% |
+| API 覆盖率 | {{apiCoveragePercent}}% |
+| 跨页面流程覆盖率 | {{crossPageFlowCoveragePercent}}% |
+| 选择器稳定性评分 | {{selectorStabilityScore}} |
+
+## 页面覆盖
+
+{{pageCoverageTable}}
+
+## 主要缺口
+
+{{coverageGaps}}
+
+## 失败分析
+
+{{failureSummary}}
+
+## 选择器建议
+
+{{selectorRecommendations}}
+
+## 仍需人工确认
+
+{{manualInputs}}
+

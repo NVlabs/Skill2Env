@@ -1,0 +1,539 @@
+{
+  "schema_version": "1.1",
+  "purpose": "Machine-readable selector for Zoom Marketplace app manifests and native app creation requests.",
+  "source_of_truth": "The referenced JSON template contains the exact request and scope list. This index supplies compatibility and workflow metadata.",
+  "mcp_catalog_last_verified": "2026-07-28",
+  "manifest_schema_last_verified": "2026-08-27",
+  "servers": [
+    {
+      "id": "zoom-all-in-one",
+      "official_name": "Zoom MCP Server",
+      "tag": "Zoom All-in-One",
+      "endpoint": "https://mcp.zoom.us/mcp/zoom/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 9,
+      "child_skill": "zoom-mcp/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom/"
+    },
+    {
+      "id": "zoom-meetings",
+      "official_name": "Zoom Meetings MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/meeting/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 4,
+      "child_skill": "zoom-mcp/meetings/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-meetings-mcp-server/"
+    },
+    {
+      "id": "zoom-chat",
+      "official_name": "Zoom Chat MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/chat/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 20,
+      "child_skill": "zoom-mcp/team-chat/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-chat-mcp-server/"
+    },
+    {
+      "id": "zoom-canvas",
+      "official_name": "Zoom Canvas MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/canvas/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 18,
+      "child_skill": "zoom-mcp/canvas/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-canvas-mcp-server/"
+    },
+    {
+      "id": "zoom-tasks",
+      "official_name": "Zoom Tasks MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/tasks/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 20,
+      "child_skill": "zoom-mcp/tasks/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-tasks-mcp-server/"
+    },
+    {
+      "id": "zoom-whiteboard",
+      "official_name": "Zoom Whiteboard MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/whiteboard/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 11,
+      "child_skill": "zoom-mcp/whiteboard/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-whiteboard-mcp-server/"
+    },
+    {
+      "id": "zoom-revenue-accelerator",
+      "official_name": "Zoom Revenue Accelerator MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/revenue_accelerator/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 15,
+      "child_skill": "zoom-mcp/revenue-accelerator/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-revenue-accelerator-mcp-server/"
+    },
+    {
+      "id": "zoom-admin",
+      "official_name": "Zoom Admin MCP Server",
+      "endpoint": "https://mcp.zoom.us/mcp/admin/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 10,
+      "child_skill": "zoom-mcp/admin/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-admin-mcp-server/"
+    },
+    {
+      "id": "zoom-productivity",
+      "official_name": "Zoom AI Productivity Suite MCP",
+      "endpoint": "https://mcp.zoom.us/mcp/productivity/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 8,
+      "child_skill": "zoom-mcp/productivity/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-ai-productivity-suite/",
+      "availability_note": "Cataloged endpoint currently returns instance not found during unauthenticated probe; verify authenticated initialize/tools/list before use."
+    },
+    {
+      "id": "zoom-contact-center-user-administration",
+      "official_name": "Zoom Contact Center User Administration MCP",
+      "endpoint": "https://mcp.zoom.us/mcp/i_4E4145455B2bd9FE/streamable",
+      "transport": "streamable_http",
+      "tool_count_observed": 39,
+      "child_skill": "zoom-mcp/contact-center-admin/SKILL.md",
+      "official_docs": "https://developers.zoom.us/docs/mcp/zoom-contact-center-user-administration-mcp-server/",
+      "instance_specific_endpoint": true
+    }
+  ],
+  "selection_rules": [
+    "Select by capability and supported app_type before reading scopes.",
+    "Never use a user-operation manifest for account-level work.",
+    "Never use s2s_oauth for Meeting SDK, Zoom Apps, Plugin SDK, Chatbot, MCP, or user-authorized flows.",
+    "Never use meeting_sdk for REST API OAuth, S2S, MCP, or Zoom Apps.",
+    "For General Apps, preserve the complete manifest when updating an existing app.",
+    "Treat the referenced template scopes as the baseline and remove unused scopes before submission.",
+    "App-owned Marketplace scopes are obtained with client_credentials and are not manifest scopes.",
+    "Feature fragments must be merged into a complete General App manifest and never submitted as standalone create requests.",
+    "Distinguish OAuth apps for Zoom-hosted MCP servers from features.connect.mcp, where Zoom connects to an external MCP server."
+  ],
+  "feature_fragments": [
+    {
+      "id": "connect-rest-api",
+      "file": "marketplace-manifest-fragment-for-connect-rest-api.json",
+      "merge_path": "features.connect",
+      "app_type": "general",
+      "purpose": "Expose external REST API routes to supported Zoom surfaces."
+    },
+    {
+      "id": "connect-external-mcp",
+      "file": "marketplace-manifest-fragment-for-connect-external-mcp.json",
+      "merge_path": "features.connect",
+      "app_type": "general",
+      "purpose": "Expose a third-party MCP server to supported Zoom surfaces; Zoom is the MCP client and uses DCR or CIMD."
+    },
+    {
+      "id": "custom-action",
+      "file": "marketplace-manifest-fragment-for-custom-action.json",
+      "merge_path": "features.marketplace_actions",
+      "app_type": "general",
+      "purpose": "Declare a custom action backed by a Connect route."
+    },
+    {
+      "id": "trigger-zoom-phone",
+      "file": "marketplace-manifest-fragment-for-trigger-zoom-phone.json",
+      "merge_path": "features.marketplace_triggers",
+      "app_type": "general",
+      "purpose": "Declare the documented Zoom Phone All Events built-in trigger."
+    },
+    {
+      "id": "trigger-zcc-voice-bot",
+      "file": "marketplace-manifest-fragment-for-trigger-zcc-voice-bot.json",
+      "merge_path": "features.marketplace_triggers",
+      "app_type": "general",
+      "purpose": "Declare the documented Zoom Contact Center Voice Bot All Events built-in trigger."
+    }
+  ],
+  "templates": [
+    {
+      "id": "general-user-api",
+      "file": "marketplace-manifest-template-for-general-user-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["oauth_information", "development_redirect_uri", "production_redirect_uri", "oauth_allow_list", "at_least_one_non_optional_scope"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-api",
+      "file": "marketplace-manifest-template-for-general-admin-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["oauth_information", "admin_scopes", "development_redirect_uri", "production_redirect_uri", "oauth_allow_list"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-user-zoom-app",
+      "file": "marketplace-manifest-template-for-general-user-zoom-app.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_MEETING", "features.in_client_feature.zoom_app_api.enable", "zoomapp:inmeeting", "development_home_uri", "production_home_uri", "domain_allow_list"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-user-plugin-sdk",
+      "file": "marketplace-manifest-template-for-general-user-plugin-sdk.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["features.plugin_sdk.enable", "plugin_sdk:read:connection_meta", "redirect_uri", "PKCE_settings"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-user-team-chat-api",
+      "file": "marketplace-manifest-template-for-general-user-team-chat-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_CHAT", "user Team Chat scopes"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-team-chat-api",
+      "file": "marketplace-manifest-template-for-general-admin-team-chat-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_CHAT", "admin Team Chat scopes"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-team-chat-chatbot",
+      "file": "marketplace-manifest-template-for-general-admin-team-chat-chatbot.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_CHAT", "imchat:bot", "team_chat_subscription.enable", "unique slash command", "development_message_url", "production_message_url"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-user-meeting-webinar-rtms",
+      "file": "marketplace-manifest-template-for-general-user-meeting-webinar-rtms.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_MEETING/ZOOM_WEBINAR", "meeting/webinar RTMS media scopes", "RTMS event subscriptions after creation"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-zcc-voice-rtms",
+      "file": "marketplace-manifest-template-for-general-admin-zcc-voice-rtms.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_CONTACT_CENTER", "ZCC Voice RTMS scopes", "contact_center.voice_rtms_* event subscriptions"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-contact-center-api",
+      "file": "marketplace-manifest-template-for-general-admin-contact-center-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_CONTACT_CENTER", "Contact Center admin scopes"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-phone-api",
+      "file": "marketplace-manifest-template-for-general-admin-phone-api.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["features.products=ZOOM_PHONE", "Phone admin scopes"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-user-webhooks",
+      "file": "marketplace-manifest-template-for-general-user-webhooks.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "required_settings": ["event_subscription.enable", "EVENT_FOR_USER", "development_webhook_url", "production_webhook_url", "event verification secret"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "general-admin-webhooks",
+      "file": "marketplace-manifest-template-for-general-admin-webhooks.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["event_subscription.enable", "EVENT_FOR_ADMIN", "development_webhook_url", "production_webhook_url", "event verification secret"],
+      "unsupported_app_types": ["meeting_sdk"]
+    },
+    {
+      "id": "general-admin-websocket",
+      "file": "marketplace-manifest-template-for-general-admin-websocket.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "ADMIN_MANAGEMENT",
+      "scope_mode": "admin",
+      "supports_manifest_update": true,
+      "required_settings": ["account event subscription", "delivery method WEB_SOCKET", "app-owned WebSocket scopes through client_credentials"],
+      "unsupported_app_types": ["general user", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-default",
+      "file": "marketplace-manifest-template-for-mcp-default.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["exact default MCP tool scopes", "MCP client redirect URI", "oauth_allow_list"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-meetings",
+      "file": "marketplace-manifest-template-for-mcp-meetings.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["meeting search/assets scopes", "recording list/content scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-canvas",
+      "file": "marketplace-manifest-template-for-mcp-canvas.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["Canvas file/block/collaborator scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-tasks",
+      "file": "marketplace-manifest-template-for-mcp-tasks.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["exact Tasks read/write/update/delete scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-team-chat",
+      "file": "marketplace-manifest-template-for-mcp-team-chat.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["Team Chat/channel read/write scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-whiteboard",
+      "file": "marketplace-manifest-template-for-mcp-whiteboard.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["Whiteboard read/write/collaborator scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-revenue-accelerator",
+      "file": "marketplace-manifest-template-for-mcp-revenue-accelerator.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["ZRA scopes", "ZRA entitlement", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-admin",
+      "file": "marketplace-app-creation-template-for-s2s-mcp-admin.json",
+      "kind": "s2s_oauth_create",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "requires_pkce": false,
+      "required_settings": ["account-level Admin MCP scopes", "client credentials"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "mcp-productivity",
+      "file": "marketplace-manifest-template-for-mcp-productivity.json",
+      "kind": "manifest",
+      "app_type": "general",
+      "usage": "USER_OPERATION",
+      "scope_mode": "user",
+      "supports_manifest_update": true,
+      "requires_pkce": true,
+      "required_settings": ["Sheets scopes", "MCP client redirect URI"],
+      "unsupported_app_types": ["s2s_oauth", "meeting_sdk"],
+      "availability_note": "The documented endpoint currently reports instance not found during unauthenticated probing."
+    },
+    {
+      "id": "mcp-contact-center-user-administration",
+      "file": "marketplace-app-creation-template-for-s2s-mcp-contact-center-user-administration.json",
+      "kind": "s2s_oauth_create",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "requires_pkce": false,
+      "required_settings": ["Contact Center and number-management admin scopes", "client credentials"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-api",
+      "file": "marketplace-app-creation-template-for-s2s-api.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["active", "account/admin scopes", "account-scoped creation endpoint"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-team-chat-api",
+      "file": "marketplace-app-creation-template-for-s2s-team-chat-api.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["admin Team Chat scopes", "account_credentials token"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-phone-api",
+      "file": "marketplace-app-creation-template-for-s2s-phone-api.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["Phone admin scopes", "account_credentials token"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-contact-center-api",
+      "file": "marketplace-app-creation-template-for-s2s-contact-center-api.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["Contact Center admin scopes", "account_credentials token"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-webhooks",
+      "file": "marketplace-app-creation-template-for-s2s-webhooks.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["account event subscription after creation", "webhook URL and secret"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-websocket",
+      "file": "marketplace-app-creation-template-for-s2s-websocket.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["account event subscription after creation", "delivery method WEB_SOCKET", "app-owned WebSocket scopes"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "s2s-zcc-voice-rtms",
+      "file": "marketplace-app-creation-template-for-s2s-zcc-voice-rtms.json",
+      "kind": "create_request",
+      "app_type": "s2s_oauth",
+      "scope_mode": "account",
+      "supports_manifest_update": false,
+      "required_settings": ["ZCC Voice RTMS scopes", "Contact Center Voice RTMS events after creation"],
+      "unsupported_app_types": ["general", "meeting_sdk"]
+    },
+    {
+      "id": "meeting-sdk",
+      "file": "marketplace-app-creation-template-for-meeting-sdk.json",
+      "kind": "create_request",
+      "app_type": "meeting_sdk",
+      "scope_mode": "sdk_credentials",
+      "supports_manifest_update": false,
+      "required_settings": ["publish", "contact fields", "Meeting SDK Client ID and Client Secret"],
+      "unsupported_app_types": ["general", "s2s_oauth"]
+    }
+  ],
+  "legacy_aliases": [
+    {
+      "id": "mcp-docs",
+      "file": "marketplace-manifest-template-for-mcp-docs.json",
+      "replaced_by": "mcp-canvas",
+      "reason": "Zoom's current official product server is Zoom Canvas MCP Server; retain this file only for older integrations."
+    }
+  ],
+  "not_supported_by_manifest_automation": [
+    {
+      "id": "video-sdk",
+      "reason": "Uses Video SDK or Build Platform credentials; no supported General App manifest template in this catalog."
+    },
+    {
+      "id": "video-sdk-rtms",
+      "reason": "Uses Video SDK Build Platform/session configuration; do not create a fake Marketplace manifest."
+    },
+    {
+      "id": "video-sdk-ui-toolkit",
+      "reason": "Uses Video SDK credentials and session JWTs; no supported manifest automation template."
+    },
+    {
+      "id": "ai-services",
+      "reason": "Uses Build Platform API credentials and JWT authentication."
+    },
+    {
+      "id": "cobrowse-sdk",
+      "reason": "Uses product-specific Build Platform credentials."
+    },
+    {
+      "id": "probe-sdk",
+      "reason": "Core diagnostics do not require a Marketplace app."
+    }
+  ]
+}
