@@ -215,3 +215,30 @@ def test_codex_error_message_extraction():
     assert message.startswith("This content was flagged")
     assert _CONTENT_FLAGGED.search(message)
     assert _codex_error_message("not json") == ""
+
+
+def test_remove_tree_handles_read_only_entries(tmp_path):
+    from skill2env.output import remove_tree
+
+    workspace = tmp_path / "workspace"
+    rootfs = workspace / "scratch" / "rootfs" / "opt"
+    rootfs.mkdir(parents=True)
+    (rootfs / "README.md").write_text("pinned\n")
+    (rootfs / "README.md").chmod(0o444)
+    rootfs.chmod(0o555)
+    locked = workspace / "locked"
+    locked.mkdir()
+    (locked / "secret").write_text("x\n")
+    locked.chmod(0o000)
+    (workspace / "scratch").chmod(0o555)
+
+    remove_tree(workspace, ignore_errors=True)
+    assert not workspace.exists()
+    remove_tree(workspace)  # missing paths are a no-op
+
+
+def test_model_capacity_error_is_retryable():
+    from skill2env.generator import GeneratorError, retryable_codex_error
+
+    exc = GeneratorError("codex_failed", "Selected model is at capacity. Please try a different model.")
+    assert retryable_codex_error(exc)

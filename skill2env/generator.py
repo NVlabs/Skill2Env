@@ -21,6 +21,7 @@ from typing import Callable, Optional, Protocol, TypeVar
 
 from .axes import TaskAxes
 from .models import ContractError, Plan, Proposal, SkillBundle
+from .output import remove_tree
 from .prompts import creator_prompt, planner_prompt
 from .tracker import RunTracker
 
@@ -34,6 +35,10 @@ DEFAULT_CODEX_TIMEOUT_SEC = 7200
 DEFAULT_MAX_CODEX_ATTEMPTS = 5
 DEFAULT_RETRY_BASE_DELAY_SEC = 15.0
 RETRY_MAX_DELAY_SEC = 300.0
+# Per-agent caps so one runaway build (e.g. `make -j$(nproc)` or a fork storm)
+# cannot saturate a shared host while dozens of agents run concurrently.
+CODEX_CONTAINER_CPUS = 16
+CODEX_CONTAINER_PIDS_LIMIT = 8192
 GENERATOR_IMAGE_REPOSITORY = "skill2env-codex"
 GENERATOR_IMAGE_REVISION = "r3"
 CODEX_NPM_LATEST_URL = "https://registry.npmjs.org/@openai/codex/latest"
@@ -58,6 +63,7 @@ _RETRYABLE_OUTPUT = re.compile(
     r"|service unavailable"
     r"|gateway timeout"
     r"|\boverloaded\b"
+    r"|model is at capacity"
     r"|connection reset by peer"
     r"|stream disconnected",
     re.IGNORECASE,
@@ -325,7 +331,7 @@ class ContainerizedCodexRunner:
             except ContractError as exc:
                 raise GeneratorError("planner_contract_failed", str(exc)) from exc
         finally:
-            shutil.rmtree(workspace, ignore_errors=True)
+            remove_tree(workspace, ignore_errors=True)
 
     def create(
         self,
@@ -380,7 +386,7 @@ class ContainerizedCodexRunner:
                     raise
                 failed_workspace = getattr(exc, "workspace", None)
                 if failed_workspace is not None:
-                    shutil.rmtree(failed_workspace, ignore_errors=True)
+                    remove_tree(failed_workspace, ignore_errors=True)
                 sleep_for = min(delay, RETRY_MAX_DELAY_SEC) * random.uniform(0.5, 1.5)
                 self._note_retry(
                     state_dir=state_dir,
@@ -545,6 +551,10 @@ class ContainerizedCodexRunner:
             # Codex (node) is PID 1 otherwise and never reaps orphaned children
             # such as headless Chrome, leaving hundreds of zombies per job.
             "--init",
+            "--cpus",
+            str(CODEX_CONTAINER_CPUS),
+            "--pids-limit",
+            str(CODEX_CONTAINER_PIDS_LIMIT),
             # Codex's managed workspace-write sandbox uses a nested user
             # namespace on Linux. Docker's default seccomp profile blocks the
             # required unshare syscall, so allow the inner bwrap sandbox to

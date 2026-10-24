@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import re
 import secrets
 import shutil
+import stat
 import string
 from pathlib import Path
 from typing import Any, Dict, Iterable
@@ -36,6 +39,44 @@ def write_creator_state(
     return attempt
 
 
+def remove_tree(path: Path, *, ignore_errors: bool = False) -> None:
+    """Remove a directory tree, including read-only entries agents leave behind.
+
+    Creators often stage rootfs trees with 0555 directories; plain rmtree cannot
+    unlink their children, and ignore_errors would silently leak the workspace.
+    """
+
+    retried: set[str] = set()
+
+    def make_writable_and_retry(function, failed_path, exc) -> None:
+        if isinstance(exc, FileNotFoundError):
+            return
+        if failed_path in retried:
+            if ignore_errors:
+                return
+            raise exc
+        retried.add(failed_path)
+        for target in (os.path.dirname(failed_path), failed_path):
+            with contextlib.suppress(OSError):
+                if not os.path.islink(target):
+                    os.chmod(target, os.stat(target).st_mode | stat.S_IRWXU)
+        # An unreadable directory was skipped entirely; walk it again now that
+        # it is accessible. Anything else is a single unlink/rmdir to retry.
+        if os.path.isdir(failed_path) and not os.path.islink(failed_path):
+            shutil.rmtree(failed_path, onexc=make_writable_and_retry)
+        else:
+            try:
+                function(failed_path)
+            except FileNotFoundError:
+                pass
+            except OSError as retry_exc:
+                make_writable_and_retry(function, failed_path, retry_exc)
+
+    if not os.path.lexists(path):
+        return
+    shutil.rmtree(path, onexc=make_writable_and_retry)
+
+
 def publish_task(*, candidate: Path, output_dir: Path, task_name: str) -> Path:
     """Atomically copy a checked candidate into the corpus."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -44,7 +85,7 @@ def publish_task(*, candidate: Path, output_dir: Path, task_name: str) -> Path:
     if destination.exists():
         raise FileExistsError(f"task already exists: {destination}")
     if staging.exists():
-        shutil.rmtree(staging)
+        remove_tree(staging)
     shutil.copytree(candidate, staging, symlinks=True)
     staging.rename(destination)
     return destination

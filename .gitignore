@@ -16,3 +16,4 @@ keys.txt
 
 # OS
 .DS_Store
+logs/

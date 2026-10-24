@@ -25,6 +25,7 @@ from .output import (
     append_jsonl,
     format_task_name,
     publish_task,
+    remove_tree,
     write_corpus_manifest,
     write_creator_state,
 )
@@ -298,13 +299,13 @@ class SkillPipeline:
                 status="retained", path=str(published), digest=audit.task_digest,
             )
         finally:
-            shutil.rmtree(run.workspace, ignore_errors=True)
+            remove_tree(run.workspace, ignore_errors=True)
 
     @staticmethod
     def _retain_rejected_candidate(task_dir: Path, private_dir: Path) -> None:
         destination = private_dir / "candidate"
         if destination.exists():
-            shutil.rmtree(destination)
+            remove_tree(destination)
         shutil.move(str(task_dir), destination)
 
     def _update_job(
