@@ -1,0 +1,52 @@
+{
+  "snapshot_date": "2026-12-04T21:15:12.991824+00:00",
+  "leaderboard_entries": 9907,
+  "leaderboard_candidates": 2914,
+  "minimum_installs": 10000,
+  "candidate_sources": 372,
+  "suitability_counts": {
+    "unfit": 1245,
+    "weak": 610,
+    "standin": 217,
+    "fit": 842
+  },
+  "selected_candidates": 842,
+  "decision_counts": {
+    "retained": 753,
+    "excluded_license": 77,
+    "unavailable_source": 3,
+    "removed_non_standalone": 1,
+    "duplicates_removed": 8
+  },
+  "retained_skills": 753,
+  "retained_by_origin": {
+    "SkillHub_v2": 628,
+    "fetched_from_github": 114,
+    "SkillHub_Enterprise": 11
+  },
+  "retained_historical_skills": 40,
+  "retained_source_repositories_or_sites": 151,
+  "retained_snapshot_groups": 259,
+  "licenses": {
+    "MIT": 585,
+    "Apache-2.0": 166,
+    "CC-BY-4.0": 2
+  },
+  "skill_payload_files": 21323,
+  "skill_payload_bytes": 231862848,
+  "sample_skills": 5,
+  "bundled_sub_skills": 4,
+  "symlinked_duplicate_skill_md_removed": 2,
+  "skills_pinned_apart_from_their_repository_group": 71,
+  "collection_regular_file_bytes": 234143948,
+  "excluded_license_breakdown": {
+    "BSD": 38,
+    "no license found": 24,
+    "Proprietary/source-available": 7,
+    "CC-BY-SA-4.0": 3,
+    "Unknown": 2,
+    "GPL-family": 1,
+    "MPL-2.0": 1,
+    "CC-BY-NC-4.0": 1
+  }
+}
