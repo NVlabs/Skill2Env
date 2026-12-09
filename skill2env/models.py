@@ -79,8 +79,45 @@ class Artifact:
 
 
 @dataclass(frozen=True)
+class SkillRule:
+    """One rule the Skill states for its result, with the passage that states it."""
+
+    id: str
+    rule: str
+    source: str
+    quote: str
+    check: str = "program"
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "SkillRule":
+        if not isinstance(data, dict):
+            raise ContractError("skill rule must be an object")
+        values = {key: _required_string(data, key) for key in ("rule", "source", "quote")}
+        check = _optional_text(data.get("check")) or "program"
+        return cls(
+            id=_slug(_optional_text(data.get("id")) or values["rule"]).replace("-", "_"),
+            check="judgment" if check.casefold().startswith("judg") else "program",
+            **values,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def _skill_rules(value: Any) -> tuple[SkillRule, ...]:
+    """Keep the well-formed rules; a malformed one is dropped, not fatal."""
+    rules = []
+    for item in value if isinstance(value, list) else ():
+        try:
+            rules.append(SkillRule.from_dict(item))
+        except ContractError:
+            continue
+    return tuple(rules)
+
+
+@dataclass(frozen=True)
 class Proposal:
-    """One independent problem proposal written by the planner for one creator."""
+    """One occasion of using the Skill, written by the planner for one creator."""
 
     id: str
     title: str
@@ -88,10 +125,11 @@ class Proposal:
     environment: str
     problem: str
     difficulty: str
-    success_criteria: tuple[str, ...]
+    base_criteria: tuple[str, ...]
+    skill_rules: tuple[SkillRule, ...]
     skill_approach: str
-    good_behaviors: tuple[str, ...]
-    bad_behaviors: tuple[str, ...]
+    trigger: str = ""
+    deliverable: str = ""
     artifacts: tuple[Artifact, ...] = ()
 
     @classmethod
@@ -110,12 +148,11 @@ class Proposal:
                 "skill_approach",
             )
         }
-        criteria = _text_tuple(data.get("success_criteria"))
-        good = _text_tuple(data.get("good_behaviors"))
-        bad = _text_tuple(data.get("bad_behaviors"))
-        if not criteria or not good or not bad:
+        criteria = _text_tuple(data.get("base_criteria"))
+        rules = _skill_rules(data.get("skill_rules"))
+        if not criteria or not rules:
             raise ContractError(
-                "proposal requires success_criteria, good_behaviors, and bad_behaviors"
+                "proposal requires base_criteria and at least one quoted skill rule"
             )
         artifacts = []
         for item in data.get("artifacts") or ():
@@ -125,9 +162,10 @@ class Proposal:
                 continue  # A malformed lead is dropped, not fatal.
         return cls(
             **values,
-            success_criteria=criteria,
-            good_behaviors=good,
-            bad_behaviors=bad,
+            base_criteria=criteria,
+            skill_rules=rules,
+            trigger=_optional_text(data.get("trigger")) or "",
+            deliverable=_optional_text(data.get("deliverable")) or "",
             artifacts=tuple(artifacts),
         )
 
@@ -135,23 +173,24 @@ class Proposal:
         return {
             "id": self.id,
             "title": self.title,
+            "trigger": self.trigger,
             "capability": self.capability,
             "environment": self.environment,
             "artifacts": [artifact.to_dict() for artifact in self.artifacts],
             "problem": self.problem,
+            "deliverable": self.deliverable,
             "difficulty": self.difficulty,
-            "success_criteria": list(self.success_criteria),
+            "base_criteria": list(self.base_criteria),
+            "skill_rules": [rule.to_dict() for rule in self.skill_rules],
             "skill_approach": self.skill_approach,
-            "good_behaviors": list(self.good_behaviors),
-            "bad_behaviors": list(self.bad_behaviors),
         }
 
 
 @dataclass(frozen=True)
 class Plan:
-    """The planner's decomposition of one Skill into independent proposals."""
+    """The planner's usage card for one Skill and the proposals that instantiate it."""
 
-    skill_scenario: str
+    skill_card: Dict[str, Any]
     notes: str
     proposals: tuple[Proposal, ...]
 
@@ -180,14 +219,14 @@ class Plan:
         if rejected and not proposals:
             raise ContractError("; ".join(rejected))
         return cls(
-            skill_scenario=_optional_text(data.get("skill_scenario")) or "",
+            skill_card=data["skill_card"] if isinstance(data.get("skill_card"), dict) else {},
             notes=_optional_text(data.get("notes")) or "",
             proposals=tuple(proposals),
         )
 
     def to_dict(self) -> Dict[str, Any]:
         return {
-            "skill_scenario": self.skill_scenario,
+            "skill_card": self.skill_card,
             "notes": self.notes,
             "proposals": [proposal.to_dict() for proposal in self.proposals],
         }

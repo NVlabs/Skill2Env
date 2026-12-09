@@ -23,7 +23,7 @@ from harbor.models.job.config import DatasetConfig, JobConfig
 from harbor.models.trial.config import AgentConfig, EnvironmentConfig
 
 from .task_config import validate_harbor_task_toml
-from .validation import reward_mean, reward_passes
+from .validation import reward_mean, reward_passes, rubric_reward_fields
 
 
 _FROM = re.compile(
@@ -244,6 +244,13 @@ class BuildAuditor:
             )
             if not reward_passes(report.oracle_reward):
                 raise BuildAuditError("Harbor Oracle reward did not pass")
+            declared = rubric_reward_fields(task_dir)
+            if declared is not None and set(report.oracle_reward) != declared:
+                raise BuildAuditError(
+                    "reward fields differ from tests/rubric.md: "
+                    f"only written {sorted(set(report.oracle_reward) - declared)}, "
+                    f"only declared {sorted(declared - set(report.oracle_reward))}"
+                )
         except (BuildAuditError, OSError, RuntimeError, ValueError) as exc:
             report.reason_code = "oracle_failed"
             report.errors.append(str(exc))

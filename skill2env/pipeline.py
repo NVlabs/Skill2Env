@@ -14,18 +14,19 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 from .axes import TaskAxes, sample_axes
 from .buildaudit import TaskAuditor
 from .bundle import BundleError, load_skill_bundle
-from .generator import DEFAULT_TASKS_PER_SKILL, AgentRunner, GeneratorError
+from .generator import DEFAULT_TASKS_PER_SKILL, AgentRunner, GeneratorError, _stage_bundle
 from .models import ContractError, GenerationRecord, Plan, Proposal, SkillBundle
 from .output import (
     append_jsonl,
     format_task_name,
     publish_task,
     remove_tree,
+    safe_name,
     write_corpus_manifest,
     write_creator_state,
 )
@@ -39,6 +40,11 @@ from .validation import (
 )
 
 
+SKILLS_DIR = "skills"  # under environment/: the Skills installed for the solver
+MAX_DISTRACTORS = 4
+MAX_DISTRACTOR_BYTES = 8 * MIB_BYTES
+
+
 @dataclass
 class PipelineConfig:
     skill_path: Path
@@ -48,6 +54,9 @@ class PipelineConfig:
     max_parallel_workers: int = 1
     max_task_size_mib: int = DEFAULT_MAX_TASK_SIZE_MIB
     write_manifest: bool = True
+    # Other Skill folders to draw unrelated Skills from; empty installs the task's Skill alone.
+    distractor_pool: Sequence[Path] = ()
+    max_distractors: int = MAX_DISTRACTORS
 
 
 class SkillPipeline:
@@ -69,7 +78,7 @@ class SkillPipeline:
         self.tracker = tracker
         # Harbor Oracle/NOP runs build images; the batch shares one cap across skills.
         self.audit_slots = audit_slots
-        self.rng = rng
+        self.rng = rng if rng is not None else random.SystemRandom()
 
     def run(self) -> Dict[str, object]:
         cfg = self.config
@@ -167,6 +176,7 @@ class SkillPipeline:
     def _run_proposals(self, bundle: SkillBundle, plan: Plan) -> List[Dict[str, object]]:
         proposals = plan.proposals
         all_axes = sample_axes(len(proposals), rng=self.rng)
+        all_distractors = [self._sample_distractors(bundle) for _ in proposals]
         task_names = [format_task_name(bundle.id) for _ in proposals]
         attempts: Dict[int, Dict[str, object]] = {}
         executor = ThreadPoolExecutor(
@@ -181,6 +191,7 @@ class SkillPipeline:
                 proposal=proposal,
                 axes=all_axes[variant],
                 task_name=task_names[variant],
+                distractors=all_distractors[variant],
             ): variant
             for variant, proposal in enumerate(proposals)
         }
@@ -218,6 +229,7 @@ class SkillPipeline:
         proposal: Proposal,
         axes: TaskAxes,
         task_name: str,
+        distractors: Sequence[SkillBundle] = (),
     ) -> Dict[str, object]:
         if self.tracker is not None and self.tracker.cancelled:
             raise GeneratorError("cancelled", "Batch generation was interrupted")
@@ -251,12 +263,15 @@ class SkillPipeline:
         )
         try:
             self._update_job("creator", variant, "running", "validating", "Static host checks")
+            required, unrelated = self._install_skills(run.task_dir, bundle, distractors)
             write_authoritative_task_toml(
                 run.task_dir,
                 task_name=task_name,
                 bundle=bundle,
                 proposal=proposal,
                 axes=axes,
+                required_skills=[required],
+                distractor_skills=unrelated,
             )
             size_bytes = completed_task_size_bytes(run.task_dir)
             limit_bytes = self.config.max_task_size_mib * MIB_BYTES
@@ -300,6 +315,67 @@ class SkillPipeline:
             )
         finally:
             remove_tree(run.workspace, ignore_errors=True)
+
+    def _sample_distractors(self, bundle: SkillBundle) -> List[SkillBundle]:
+        """Draw a few unrelated Skills to install next to the task's own.
+
+        A candidate is skipped when it cannot be loaded, shares the Skill's name (the solver
+        could not tell them apart), is large, or carries a file the privacy check refuses.
+        """
+        own = bundle.root.resolve()
+        pool = [path for path in self.config.distractor_pool if Path(path).resolve() != own]
+        if not pool or self.config.max_distractors < 1:
+            return []
+        wanted = self.rng.randint(1, self.config.max_distractors)
+        chosen: List[SkillBundle] = []
+        names = {safe_name(bundle.id)}
+        for path in self.rng.sample(pool, min(len(pool), 4 * wanted)):
+            if len(chosen) >= wanted:
+                break
+            try:
+                other = load_skill_bundle(Path(path))
+            except BundleError:
+                continue
+            if (
+                safe_name(other.id) in names
+                or sum(record.size for record in other.files) > MAX_DISTRACTOR_BYTES
+                or any(
+                    Path(record.path).name.casefold() == "auth.json"
+                    or ".codex" in Path(record.path).parts
+                    for record in other.files
+                )
+            ):
+                continue
+            names.add(safe_name(other.id))
+            chosen.append(other)
+        return chosen
+
+    @staticmethod
+    def _install_skills(
+        task_dir: Path, bundle: SkillBundle, distractors: Sequence[SkillBundle]
+    ) -> tuple[str, List[str]]:
+        """Place the task's Skill and the unrelated ones under environment/skills/.
+
+        The harness mounts this folder for the solver; the task image never copies it. Anything
+        the creator left there is replaced, so the installed Skill is the source Skill, unedited.
+        Returns the folder names: the task's Skill, then the unrelated ones.
+        """
+        root = task_dir / "environment" / SKILLS_DIR
+        if root.exists():
+            remove_tree(root)
+        root.mkdir(parents=True)
+        required = safe_name(bundle.id)
+        _stage_bundle(bundle, root / required)
+        unrelated: List[str] = []
+        for other in distractors:
+            name = safe_name(other.id)
+            try:
+                _stage_bundle(other, root / name)
+            except (GeneratorError, OSError):
+                remove_tree(root / name, ignore_errors=True)
+                continue
+            unrelated.append(name)
+        return required, sorted(unrelated)
 
     @staticmethod
     def _retain_rejected_candidate(task_dir: Path, private_dir: Path) -> None:

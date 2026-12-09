@@ -51,21 +51,32 @@ docker login
 
 ## How it works
 
-1. **Planner** (one Codex agent per Skill) reads the whole Skill, researches public artifacts
-   (repositories pinned to commits, datasets, specs), and writes `N` independent, end-to-end
-   problem proposals at Terminal-Bench 3 difficulty that together cover the Skill's breadth. Each
-   names the capabilities it tests, the environment with artifact links, the problem, why it is
-   hard, its success criteria, the Skill's approach, and good and bad solving behaviors.
-   Proposals never involve the physical world, private data, or authentication.
+1. **Planner** (one Codex agent per Skill) reads the whole Skill and first writes its usage card:
+   who installs it, the requests that should trigger it, what the user's workspace holds, what
+   the Skill produces, the checkable rules the Skill lays down for its result (each quoted from
+   the Skill), and what it depends on. It then researches public artifacts and writes `N`
+   proposals at Terminal-Bench 3 difficulty, each one occasion of using the Skill: the workspace,
+   the request, the base criteria the request asks for, and the Skill rules that apply. Unless
+   the Skill is itself about writing or fixing code, a proposal is never "repair a program that
+   implements the Skill's domain". Proposals never involve the physical world, private data, or
+   authentication.
 2. **Host** samples only the requester's voice for each instruction: `tone`, `expertise`, and
    `personality`. These never change what is required or verified.
-3. **Creator** (one Codex agent per proposal) realizes the whole proposal as a Harbor task: Docker
-   environment, `instruction.md` stating every verified requirement, a deterministic
-   `tests/test.sh`, `tests/rubric.md` (`## Good Signals` / `## Negative Signals`), and a reference
-   `solution/solve.sh`. It also maps every reward metric to the instruction sentence requiring it.
-4. **Acceptance**: static checks (including that every mapped quote appears verbatim in
-   `instruction.md`), then Harbor Oracle (must score 1) and NOP (must score 0), and every reward
-   metric must be mapped. Only accepted tasks are published.
+3. **Creator** (one Codex agent per proposal) realizes the proposal as a Harbor task: the user's
+   workspace as a Docker environment, an `instruction.md` that states only the need, a
+   deterministic `tests/test.sh`, `tests/rubric.md`, and a reference `solution/solve.sh` that
+   follows the Skill. `test.sh` writes `reward.json` with two groups of independent fields:
+   `base_*` (the request was met, whatever the method) and `skill_*` (a rule the Skill states
+   and the request does not). `rubric.md` is the scoring sheet: every field with the instruction
+   sentence or Skill passage that justifies it, plus `judged_*` yes-or-no checks for Skill rules
+   a program cannot decide.
+4. **Host** installs the Skill under `environment/skills/` next to a few unrelated Skills drawn
+   from the input root, and records them in `task.toml` (`required_skills`,
+   `distractor_skills`).
+5. **Acceptance**: static checks (every rubric quote must be found in `instruction.md` or in the
+   named Skill file, and a Skill rule must not already be stated in the instruction), then Harbor
+   Oracle (every field 1) and NOP (every field 0), and the fields written must be exactly the
+   ones the rubric declares. Only accepted tasks are published.
 
 ## Quick start
 
@@ -86,7 +97,8 @@ output/
     ├── task.toml
     ├── environment/
     │   ├── Dockerfile
-    │   └── ... fixtures and setup files
+    │   ├── skills/        the task's Skill and unrelated ones, installed by the host
+    │   └── ... the user's workspace and setup files
     ├── tests/
     │   ├── test.sh
     │   ├── rubric.md

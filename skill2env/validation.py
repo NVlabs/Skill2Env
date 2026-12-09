@@ -34,7 +34,11 @@ REQUIRED_FILES = (
     "solution/solve.sh",
 )
 REQUIRED_DIRECTORIES = ("environment", "tests", "solution")
-RUBRIC_SECTIONS = ("## Good Signals", "## Negative Signals")
+RUBRIC_SECTIONS = ("## Base Metrics", "## Skill Metrics", "## Judged Skill Checks")
+RUBRIC_PREFIXES = dict(zip(RUBRIC_SECTIONS, ("base_", "skill_", "judged_")))
+_RUBRIC_ENTRY = re.compile(r"^[-*] (?P<name>[a-z][a-z0-9_]*): (?P<text>\S.*)$")
+_RUBRIC_QUOTE = re.compile(r"^\s+> (?P<source>[^:\s][^:]*): (?P<quote>\S.*)$")
+MIN_QUOTE_CHARS = 20
 MIB_BYTES = 1024 * 1024
 DEFAULT_MAX_TASK_SIZE_MIB = 128
 
@@ -103,7 +107,7 @@ class TaskPostChecker:
         report.checks["scripts"] = len(errors) == before
 
         before = len(errors)
-        self._check_rubric(task_dir / "tests" / "rubric.md", errors)
+        self._check_rubric(task_dir, bundle, errors)
         report.checks["rubric"] = len(errors) == before
 
         before = len(errors)
@@ -170,26 +174,40 @@ class TaskPostChecker:
                 errors.append(f"invalid Bash in {path.name}: {syntax.stderr.strip()}")
 
     @staticmethod
-    def _check_rubric(path: Path, errors: List[str]) -> None:
-        """Require the two rubric sections, in order, each with at least one bullet."""
-        text = _read_text(path, errors)
-        headings = [
-            (index, line.strip())
-            for index, line in enumerate(text.splitlines())
-            if line.startswith("## ")
-        ]
-        names = [heading for _, heading in headings]
-        if names != list(RUBRIC_SECTIONS):
-            errors.append(
-                f"tests/rubric.md must contain exactly the sections {list(RUBRIC_SECTIONS)} "
-                f"in order; found {names}"
-            )
+    def _check_rubric(task_dir: Path, bundle: SkillBundle, errors: List[str]) -> None:
+        """Check the scoring sheet: its shape, and that every quote is where it says it is.
+
+        A base entry quotes instruction.md. A skill or judged entry quotes a file of the Skill
+        and must not be something the instruction already says, so the rule can only be learnt
+        from the installed Skill.
+        """
+        text = _read_text(task_dir / "tests" / "rubric.md", errors)
+        try:
+            sheet = parse_rubric(text)
+        except ContractError as exc:
+            errors.append(str(exc))
             return
-        lines = text.splitlines()
-        bounds = [index for index, _ in headings] + [len(lines)]
-        for (start, heading), end in zip(headings, bounds[1:]):
-            if not any(line.lstrip().startswith(("- ", "* ")) for line in lines[start + 1 : end]):
-                errors.append(f"tests/rubric.md section {heading!r} has no bullet entries")
+        if not sheet[RUBRIC_SECTIONS[0]]:
+            errors.append("tests/rubric.md lists no base metric")
+        if not sheet[RUBRIC_SECTIONS[1]] and not sheet[RUBRIC_SECTIONS[2]]:
+            errors.append("tests/rubric.md lists no skill metric and no judged skill check")
+        instruction = _squash(_read_text(task_dir / "instruction.md", errors))
+        skill_files = {record.path for record in bundle.files if record.kind == "text"}
+        for section, entries in sheet.items():
+            for name, source, quote in entries:
+                where = f"tests/rubric.md {name}"
+                wanted = _squash(quote)
+                if len(wanted) < MIN_QUOTE_CHARS:
+                    errors.append(f"{where}: quote is shorter than {MIN_QUOTE_CHARS} characters")
+                elif section == RUBRIC_SECTIONS[0]:
+                    if source != "instruction.md" or wanted not in instruction:
+                        errors.append(f"{where}: quote is not a passage of instruction.md")
+                elif source not in skill_files:
+                    errors.append(f"{where}: {source!r} is not a text file of the Skill")
+                elif wanted not in _squash(_read_text(bundle.root / source, errors)):
+                    errors.append(f"{where}: quote not found in the Skill file {source!r}")
+                elif wanted in instruction:
+                    errors.append(f"{where}: the instruction already states this skill rule")
 
     @staticmethod
     def _check_privacy(
@@ -243,6 +261,60 @@ def completed_task_size_bytes(task_dir: Path) -> int:
             if not path.is_symlink() and path.is_file():
                 total += path.stat().st_size
     return total
+
+
+def parse_rubric(text: str) -> Dict[str, List[tuple[str, str, str]]]:
+    """Read tests/rubric.md into ``{section: [(field name, quoted source, quote), ...]}``.
+
+    The file holds exactly the three sections of ``RUBRIC_SECTIONS``, in order. Each entry is a
+    ``- <name>: <what it checks>`` line followed by an indented ``> <source>: <quote>`` line,
+    and its name carries its section's prefix.
+    """
+    lines = text.splitlines()
+    names = [line.strip() for line in lines if line.startswith("## ")]
+    if names != list(RUBRIC_SECTIONS):
+        raise ContractError(
+            f"tests/rubric.md must contain exactly the sections {list(RUBRIC_SECTIONS)} "
+            f"in order; found {names}"
+        )
+    sheet: Dict[str, List[tuple[str, str, str]]] = {section: [] for section in RUBRIC_SECTIONS}
+    section, pending, seen = "", None, set()
+    for line in lines:
+        if line.startswith("## "):
+            section = line.strip()
+            continue
+        entry = _RUBRIC_ENTRY.match(line)
+        quote = _RUBRIC_QUOTE.match(line)
+        if pending and not quote and line.strip():
+            raise ContractError(f"tests/rubric.md entry {pending!r} has no quote line")
+        if entry and section:
+            pending = entry["name"]
+            if not pending.startswith(RUBRIC_PREFIXES[section]) or pending in seen:
+                raise ContractError(
+                    f"tests/rubric.md entry {pending!r} is repeated or lacks the "
+                    f"{RUBRIC_PREFIXES[section]!r} prefix of {section!r}"
+                )
+            seen.add(pending)
+        elif quote and pending:
+            sheet[section].append((pending, quote["source"].strip(), quote["quote"].strip()))
+            pending = None
+    if pending:
+        raise ContractError(f"tests/rubric.md entry {pending!r} has no quote line")
+    return sheet
+
+
+def rubric_reward_fields(task_dir: Path) -> set[str] | None:
+    """The reward fields tests/rubric.md declares (base and skill), or None if it is unreadable."""
+    try:
+        sheet = parse_rubric((task_dir / "tests" / "rubric.md").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ContractError):
+        return None
+    return {name for section in RUBRIC_SECTIONS[:2] for name, _, _ in sheet[section]}
+
+
+def _squash(text: str) -> str:
+    """Collapse whitespace so a quote matches across line wraps and indentation."""
+    return " ".join(text.split())
 
 
 def reward_passes(value: Any) -> bool:

@@ -23,11 +23,19 @@ from skill2env.bundle import load_skill_bundle
 
 
 INSTRUCTION = "Fix the flaky test. The suite must pass in any order.\n"
-RUBRIC = """## Good Signals
-- Reproduces the failure before changing code.
+SKILL_RULE = "Record the polluting test and the order that exposes it in FLAKY.md."
+SKILL_ADVICE = "Fix the shared state at its source instead of reordering the suite."
+RUBRIC = f"""## Base Metrics
+- base_any_order: The suite passes in shuffled orders.
+  > instruction.md: The suite must pass in any order.
 
-## Negative Signals
-- Patches the symptom in the test instead of the cause.
+## Skill Metrics
+- skill_flaky_note: FLAKY.md names the polluting test and the exposing order.
+  > SKILL.md: {SKILL_RULE}
+
+## Judged Skill Checks
+- judged_root_cause: The change removes the shared state rather than pinning the test order.
+  > SKILL.md: {SKILL_ADVICE}
 """
 
 
@@ -43,10 +51,15 @@ def proposal_dict(index: int) -> dict:
         ],
         "problem": "find the polluting test",
         "difficulty": "the failure surfaces far from its cause",
-        "success_criteria": ["the suite passes in any order"],
+        "trigger": "my test suite is flaky",
+        "deliverable": "a fixed suite and FLAKY.md",
+        "base_criteria": ["the suite passes in any order"],
+        "skill_rules": [
+            {"id": "flaky_note", "rule": "FLAKY.md names the polluter", "source": "SKILL.md",
+             "quote": SKILL_RULE, "check": "program"},
+            {"rule": "malformed rule without a quote"},
+        ],
         "skill_approach": "bisect the test order",
-        "good_behaviors": ["reproduces first"],
-        "bad_behaviors": ["adds sleeps"],
     }
 
 
@@ -57,7 +70,10 @@ class FakeRunner:
         self.created: list[tuple[str, str]] = []
 
     def plan(self, bundle, *, count, state_dir):
-        data = {"proposals": [proposal_dict(i % 2) for i in range(self.proposals)]}
+        data = {
+            "skill_card": {"user": "a developer with a flaky suite", "kind": "builds_or_repairs_code"},
+            "proposals": [proposal_dict(i % 2) for i in range(self.proposals)],
+        }
         return Plan.from_dict(data, limit=count)
 
     def create(self, bundle, *, task_name, variant_index, state_dir, proposal, axes):
@@ -81,10 +97,12 @@ class FakeAuditor:
         return BuildAuditReport(status="accepted", task_digest="d" * 64)
 
 
-def make_skill(root: Path) -> Path:
-    skill = root / "skills" / "debugging"
-    skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text("---\nname: debugging\ndescription: debug\n---\nBody\n")
+def make_skill(root: Path, *others: str) -> Path:
+    for name in ("debugging", *others):
+        skill = root / "skills" / name
+        skill.mkdir(parents=True)
+        body = f"{SKILL_RULE}\n{SKILL_ADVICE}\n" if name == "debugging" else "Body\n"
+        (skill / "SKILL.md").write_text(f"---\nname: {name}\ndescription: {name}\n---\n{body}")
     return root / "skills"
 
 
@@ -123,6 +141,10 @@ def test_end_to_end_retains_every_proposal(tmp_path):
     assert config.metadata["proposal_id"].startswith("problem-")
     assert set(config.metadata) >= {"tone", "expertise", "personality", "capability"}
     assert "complexity" not in config.metadata
+    # The task's Skill is installed for the solver; with one Skill in the hub there is no distractor.
+    assert config.metadata["required_skills"] == ["debugging"]
+    assert config.metadata["distractor_skills"] == []
+    assert (task_dirs[0] / "environment" / "skills" / "debugging" / "SKILL.md").is_file()
     status = json.loads((tracker.root / "status.json").read_text())
     assert status["counts"] == {"succeeded": 4}  # planner + 3 creators
 
@@ -157,6 +179,10 @@ def test_plan_parsing():
     plan = Plan.from_dict({"proposals": [proposal_dict(0), {"id": "x"}]}, limit=5)
     assert len(plan.proposals) == 1
     assert len(plan.proposals[0].artifacts) == 1
+    assert [rule.id for rule in plan.proposals[0].skill_rules] == ["flaky_note"]
+    without_rules = {**proposal_dict(0), "skill_rules": []}
+    with pytest.raises(ContractError):
+        Plan.from_dict({"proposals": [without_rules]}, limit=5)
     with pytest.raises(ContractError):
         Plan.from_dict({"proposals": [{"id": "x"}]}, limit=5)
     with pytest.raises(ContractError):
@@ -185,11 +211,56 @@ def test_rubric_check(tmp_path):
     checker = TaskPostChecker()
     assert checker.check(run.task_dir, bundle=bundle).ok
     rubric = run.task_dir / "tests" / "rubric.md"
-    rubric.write_text("## Must-do\n- x\n")
-    report = checker.check(run.task_dir, bundle=bundle)
-    assert not report.checks["rubric"]
-    rubric.write_text("## Good Signals\n\n## Negative Signals\n- y\n")
-    assert any("no bullet" in e for e in checker.check(run.task_dir, bundle=bundle).errors)
+
+    def errors_for(text: str) -> str:
+        rubric.write_text(text)
+        report = checker.check(run.task_dir, bundle=bundle)
+        assert not report.checks["rubric"]
+        return "; ".join(report.errors)
+
+    assert "must contain exactly the sections" in errors_for("## Good Signals\n- x\n")
+    assert "has no quote line" in errors_for(RUBRIC.replace(f"  > SKILL.md: {SKILL_RULE}\n", ""))
+    assert "quote not found in the Skill file" in errors_for(
+        RUBRIC.replace(SKILL_RULE, "Always write a twelve page report about it.")
+    )
+    assert "not a passage of instruction.md" in errors_for(
+        RUBRIC.replace("The suite must pass in any order.", "The suite must pass on Windows.")
+    )
+    assert "lacks the 'skill_' prefix" in errors_for(RUBRIC.replace("skill_flaky_note", "flaky_note"))
+    # A skill rule the request already states cannot be a skill field.
+    (run.task_dir / "instruction.md").write_text(INSTRUCTION + SKILL_RULE + "\n")
+    assert "already states this skill rule" in errors_for(RUBRIC)
+
+
+def test_reward_fields_must_match_rubric(tmp_path):
+    from skill2env.validation import rubric_reward_fields
+
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "rubric.md").write_text(RUBRIC)
+    assert rubric_reward_fields(tmp_path) == {"base_any_order", "skill_flaky_note"}
+    assert rubric_reward_fields(tmp_path / "missing") is None
+
+
+def test_distractor_skills_are_installed(tmp_path):
+    source = make_skill(tmp_path, "writing", "charts")
+    out, run_dir = tmp_path / "out", tmp_path / "run"
+    specs = [spec for spec in discover_skills(source, out, run_dir) if spec.relative == "debugging"]
+    all_specs = discover_skills(source, out, run_dir)
+    config = BatchConfig(
+        input_root=source, output_root=out, run_dir=run_dir, model="m", reasoning_effort="high",
+        codex_version="0", generator_image="img", tasks_per_skill=1, max_parallel_workers=1,
+    )
+    tracker = create_batch_tracker(config, specs)
+    batch = BatchRunner(config, specs, FakeRunner(proposals=1), tracker)
+    batch.specs = all_specs  # the other Skills are the distractor pool
+    batch.auditor = FakeAuditor()
+    batch._run_skill(specs[0])
+    (task,) = out.glob("debugging/task_*")
+    metadata = validate_harbor_task_toml((task / "task.toml").read_text()).metadata
+    assert metadata["required_skills"] == ["debugging"]
+    assert metadata["distractor_skills"] and set(metadata["distractor_skills"]) <= {"writing", "charts"}
+    installed = sorted(path.name for path in (task / "environment" / "skills").iterdir())
+    assert installed == sorted(["debugging", *metadata["distractor_skills"]])
 
 
 def test_prompts_render(tmp_path):
@@ -199,7 +270,7 @@ def test_prompts_render(tmp_path):
     text = creator_prompt(
         bundle=bundle, task_name="task_x", proposal=proposal, axes=sample_axes(1)[0]
     )
-    assert "## Good Signals" in text and '"capability": "root-cause tracing"' in text
+    assert "## Judged Skill Checks" in text and "base_criteria" in text and '"capability": "root-cause tracing"' in text
     assert "{" not in text.split("## Problem proposal")[0]  # no unformatted placeholders
 
 

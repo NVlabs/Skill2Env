@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, Mapping
+from typing import Iterable, Mapping, Sequence
 
 from harbor.models.task.config import (
     AgentConfig,
@@ -51,6 +51,8 @@ def build_authoritative_task_config(
     bundle: SkillBundle,
     proposal: Proposal,
     axes: TaskAxes,
+    required_skills: Sequence[str] = (),
+    distractor_skills: Sequence[str] = (),
     base_image_pins: Mapping[str, str] | None = None,
 ) -> TaskConfig:
     """Build task.toml from the bundle, proposal, and axes."""
@@ -60,6 +62,9 @@ def build_authoritative_task_config(
         "proposal_id": proposal.id,
         "proposal_title": proposal.title,
         "capability": proposal.capability,
+        # Folder names under environment/skills/: the Skill this task uses, and the unrelated ones.
+        "required_skills": list(required_skills),
+        "distractor_skills": list(distractor_skills),
         **axes.to_dict(),
     }
     if base_image_pins is not None:
@@ -106,6 +111,8 @@ def write_authoritative_task_toml(
     bundle: SkillBundle,
     proposal: Proposal,
     axes: TaskAxes,
+    required_skills: Sequence[str] = (),
+    distractor_skills: Sequence[str] = (),
     base_image_pins: Mapping[str, str] | None = None,
 ) -> Path:
     """Replace any agent-authored task.toml with the authoritative host version."""
@@ -114,6 +121,8 @@ def write_authoritative_task_toml(
         bundle=bundle,
         proposal=proposal,
         axes=axes,
+        required_skills=required_skills,
+        distractor_skills=distractor_skills,
         base_image_pins=base_image_pins,
     )
     text = config.model_dump_toml().rstrip() + "\n"

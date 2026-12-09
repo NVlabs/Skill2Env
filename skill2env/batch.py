@@ -210,6 +210,7 @@ class BatchRunner:
             max_parallel_workers=self.config.max_parallel_workers,
             max_task_size_mib=self.config.max_task_size_mib,
             write_manifest=False,
+            distractor_pool=[other.source for other in self.specs if other is not spec],
         )
         summary = SkillPipeline(
             pipeline_config,
