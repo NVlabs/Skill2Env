@@ -5,7 +5,8 @@
 <p align="center">
 <a href="https://www.apache.org/licenses/LICENSE-2.0"><img src="https://img.shields.io/badge/License-Apache%202.0-green.svg" alt="Apache 2.0 License" /></a>
 <!-- <a href="SkillHub/"><img src="https://img.shields.io/badge/🤗_SkillHub-pink?style=flat-square" alt="SkillHub" /></a> -->
-<a href="https://www.alphaxiv.org/abs/2609.reinforcing-agents-collective-skills"><img src="https://img.shields.io/badge/📄_Paper-alphaXiv-red?style=flat-square" alt="Tech Report" /></a>
+<a href="https://www.alphaxiv.org/abs/2609.reinforcing-agents-collective-skills"><img src="https://img.shields.io/badge/📄_Paper-alphaXiv-orange?style=flat-square" alt="Tech Report" /></a>
+<a href="https://arxiv.org/pdf/2612.31936"><img src="https://img.shields.io/badge/📄_Paper-arXiv-red?style=flat-square" alt="Tech Report" /></a>
 <a href="https://hub.harborframework.com/datasets/skill2env"><img src="https://img.shields.io/badge/Dataset-HarborHub-orange" alt="Dataset" /></a>
 
 Skill2Env turns [Agent Skills](https://agentskills.io) into RL-ready terminal tasks in the [Harbor](https://harborframework.com) format.
@@ -156,15 +157,18 @@ See the [source and license inventory](SkillHub/skillhub_source_licenses.csv),
 
 
 ## 📖 Reference
+
 > [!IMPORTANT]
-> If you find it useful, please consider citing our work:
+> If you find our work useful, please consider citing:
+
 ```bibtex
-@misc{xu2026skill2env,
-  title  = {{Skill2Env}: Reinforcing Agents with Collective Skills},
-  author = {Xu, Binfeng and Hu, Jian and Zhang, Hao and Zhang, Shaokun and Zhang, Yifan and Demoret, Michael and Kautz, Jan and Dong, Yi},
-  year   = {2026},
-  doi    = {10.13140/RG.2.2.28645.77287},
-  url    = {https://www.alphaxiv.org/abs/2609.reinforcing-agents-collective-skills},
-  note   = {Preprint}
+@misc{xu2026skill2envreinforcingagentscollective,
+  title         = {{Skill2Env}: Reinforcing Agents with Collective Skills},
+  author        = {Binfeng Xu and Jian Hu and Hao Zhang and Shaokun Zhang and Yifan Zhang and Michael Demoret and Jan Kautz and Yi Dong},
+  year          = {2026},
+  eprint        = {2612.31936},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.31936}
 }
 ```
