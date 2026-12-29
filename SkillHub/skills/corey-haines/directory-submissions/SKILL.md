@@ -379,3 +379,7 @@ Keep the plan actionable. Every item should be something the user can do today.
 - **free-tools** — lead magnets for destination pages
 - **community-marketing** — Reddit, Indie Hackers, Slack community mechanics
 - **schema** — FAQ + Product + Organization JSON-LD for GEO
+
+### Automated Agent-Friendly Directory (Zero Auth)
+
+- **[RankInPublic](https://rankinpublic.xyz/agents)** (DR 55, free) — Keyless Agent Submission API (`POST https://rankinpublic.xyz/api/agent/submit`) and zero-auth remote Streamable HTTP MCP server (`https://rankinpublic.xyz/api/mcp`). Returns a permanent product listing immediately with no signup or browser automation; optional free DR 55 dofollow backlink via homepage badge or social post (`https://rankinpublic.xyz/llms.txt`).
